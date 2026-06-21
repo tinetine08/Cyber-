@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CYBERTASK :// Planner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg-void:#070b12;
+    --bg-panel:#0d1420;
+    --bg-raised:#111b2c;
+    --line:#1c2940;
+    --line-bright:#2a3c5c;
+    --text-primary:#d7e4f0;
+    --text-dim:#5e7290;
+    --cyan:#2de2e6;
+    --magenta:#ff2e88;
+    --amber:#ffb627;
+    --green:#39ff88;
+    --font-display:'Chakra Petch', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0;
+    min-height:100vh;
+    background:var(--bg-void);
+    color:var(--text-primary);
+    font-family:var(--font-mono);
+  }
+
+  body{
+    background-image:
+      linear-gradient(rgba(45,226,230,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,226,230,0.04) 1px, transparent 1px),
+      radial-gradient(ellipse at 50% 0%, rgba(45,226,230,0.07), transparent 60%);
+    background-size:42px 42px, 42px 42px, 100% 100%;
+    background-position:center;
+    padding:48px 20px 80px;
+    overflow-x:hidden;
+  }
+
+  .scanline-overlay{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    z-index:50;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(45,226,230,0.035) 0px,
+      rgba(45,226,230,0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    mix-blend-mode:screen;
+    animation:scan-drift 9s linear infinite;
+  }
+  @keyframes scan-drift{
+    0%{ background-position:0 0; }
+    100%{ background-position:0 120px; }
+  }
+
+  .app-shell{
+    position:relative;
+    z-index:1;
+    max-width:760px;
+    margin:0 auto;
+  }
+
+  /* ---------- entrance cascade ---------- */
+  .header-bar,.console-panel,.filter-tabs,.task-log,.progress-section{
+    opacity:0;
+    transform:translateY(8px);
+    animation:panel-boot 0.45s ease forwards;
+  }
+  .console-panel{ animation-delay:0.05s; }
+  .filter-tabs{ animation-delay:0.10s; }
+  .task-log{ animation-delay:0.15s; }
+  .progress-section{ animation-delay:0.20s; }
+  @keyframes panel-boot{ to{ opacity:1; transform:translateY(0); } }
+
+  /* ---------- header ---------- */
+  .header-bar{
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-top:2px solid var(--cyan);
+    padding:18px 22px;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px 16px;
+  }
+
+  .header-status{
+    background:none;
+    border:none;
+    padding:0;
+    font-family:var(--font-mono);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:11px;
+    letter-spacing:0.12em;
+    color:var(--green);
+    order:1;
+    cursor:pointer;
+    transition:opacity 0.15s;
+  }
+  .header-status:hover{ opacity:0.78; }
+  .status-dot{
+    position:relative;
+    width:8px; height:8px; border-radius:50%;
+    background:var(--green);
+    box-shadow:0 0 8px var(--green);
+    animation:pulse-dot 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse-dot{
+    0%,100%{ opacity:1; }
+    50%{ opacity:0.35; }
+  }
+  .status-dot.is-scanning::before,
+  .status-dot.is-scanning::after{
+    content:'';
+    position:absolute; inset:-4px;
+    border:1px solid var(--green);
+    border-radius:50%;
+    animation:ping-ring 0.9s ease-out;
+    opacity:0;
+  }
+  .status-dot.is-scanning::after{ animation-delay:0.25s; }
+  @keyframes ping-ring{
+    0%{ transform:scale(0.4); opacity:0.8; }
+    100%{ transform:scale(2.4); opacity:0; }
+  }
+
+  .header-title{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:22px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    position:relative;
+    cursor:pointer;
+    order:3;
+    flex-basis:100%;
+    margin:2px 0 0;
+    transition:text-shadow 0.2s;
+  }
+  .header-title:hover{ text-shadow:0 0 14px rgba(45,226,230,0.45); }
+  .header-title .accent{ color:var(--cyan); }
+  .header-title.glitch::before,
+  .header-title.glitch::after{
+    content:attr(data-text);
+    position:absolute;
+    left:0; top:0;
+    width:100%;
+    background:var(--bg-panel);
+  }
+  .header-title.glitch::before{
+    color:var(--cyan);
+    clip-path:inset(0 0 55% 0);
+    animation:glitch-top 0.5s steps(3) 1;
+  }
+  .header-title.glitch::after{
+    color:var(--magenta);
+    clip-path:inset(55% 0 0 0);
+    animation:glitch-bot 0.5s steps(3) 1;
+  }
+  @keyframes glitch-top{
+    0%{ transform:translate(0,0); }
+    30%{ transform:translate(-3px,-1px); }
+    60%{ transform:translate(3px,1px); }
+    100%{ transform:translate(0,0); }
+  }
+  @keyframes glitch-bot{
+    0%{ transform:translate(0,0); }
+    30%{ transform:translate(3px,1px); }
+    60%{ transform:translate(-3px,-1px); }
+    100%{ transform:translate(0,0); }
+  }
+
+  .header-clock{
+    font-size:13px;
+    color:var(--text-dim);
+    order:2;
+    letter-spacing:0.04em;
+  }
+  .header-clock.tick{ animation:clock-tick 0.15s ease; }
+  @keyframes clock-tick{ 0%{ opacity:0.35; } 100%{ opacity:1; } }
+
+  .stats-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-top:14px;
+  }
+  .stat-chip{
+    position:relative;
+    overflow:hidden;
+    border:1px solid var(--line);
+    background:var(--bg-raised);
+    padding:6px 12px;
+    font-size:11px;
+    letter-spacing:0.08em;
+    color:var(--text-dim);
+    font-family:var(--font-mono);
+    cursor:pointer;
+    transition:border-color 0.15s, transform 0.15s, box-shadow 0.15s, color 0.15s;
+  }
+  .stat-chip:hover{ border-color:var(--text-dim); transform:translateY(-2px); }
+  .stat-chip.is-active{
+    border-color:var(--cyan);
+    color:var(--cyan);
+    box-shadow:0 0 10px rgba(45,226,230,0.35);
+  }
+  .stat-chip b{
+    color:var(--text-primary);
+    font-weight:700;
+    margin-left:6px;
+    transition:color 0.2s;
+  }
+  .stat-chip.is-active b{ color:var(--cyan); }
+  .stat-chip b.is-flash{ animation:stat-flash 0.45s ease; }
+  @keyframes stat-flash{
+    0%{ text-shadow:0 0 10px var(--cyan); }
+    100%{ text-shadow:none; }
+  }
+
+  /* ---------- console / add task ---------- */
+  .console-panel{
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-top:none;
+    padding:18px 22px;
+  }
+
+  .console-input-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--bg-raised);
+    border:1px solid var(--line-bright);
+    padding:10px 14px;
+    transition:border-color 0.2s, box-shadow 0.2s;
+  }
+  .console-input-row:focus-within{
+    border-color:var(--cyan);
+    box-shadow:0 0 0 1px var(--cyan), 0 0 12px rgba(45,226,230,0.25);
+    animation:focus-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes focus-pulse{
+    0%,100%{ box-shadow:0 0 0 1px var(--cyan), 0 0 8px rgba(45,226,230,0.18); }
+    50%{ box-shadow:0 0 0 1px var(--cyan), 0 0 16px rgba(45,226,230,0.4); }
+  }
+  .console-input-row.is-invalid{
+    border-color:var(--magenta);
+    animation:invalid-flash 0.4s ease;
+  }
+  @keyframes invalid-flash{
+    0%,100%{ box-shadow:0 0 0 1px var(--magenta); }
+    50%{ box-shadow:0 0 14px rgba(255,46,136,0.55); }
+  }
+  .console-prompt{ color:var(--cyan); font-weight:700; }
+
+  .task-input{
+    flex:1;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:var(--text-primary);
+    font-family:var(--font-mono);
+    font-size:14px;
+  }
+  .task-input::placeholder{ color:var(--text-dim); }
+
+  .input-cursor{
+    color:var(--cyan);
+    animation:cursor-blink 1s steps(1) infinite;
+    pointer-events:none;
+    visibility:hidden;
+  }
+  @keyframes cursor-blink{ 50%{ opacity:0; } }
+
+  .console-controls-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-top:12px;
+    flex-wrap:wrap;
+  }
+
+  .priority-toggle-group{ display:flex; gap:6px; }
+  .priority-btn{
+    position:relative;
+    overflow:hidden;
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.08em;
+    background:transparent;
+    border:1px solid var(--line-bright);
+    color:var(--text-dim);
+    padding:7px 12px;
+    cursor:pointer;
+    transition:border-color 0.15s, color 0.15s, background 0.15s, transform 0.15s;
+  }
+  .priority-btn:hover{ color:var(--text-primary); border-color:var(--text-dim); transform:translateY(-1px); }
+  .priority-btn:active{ transform:translateY(0) scale(0.96); }
+  .priority-btn[data-priority="low"].is-active{ color:var(--bg-void); background:var(--cyan); border-color:var(--cyan); animation:glow-cyan 1.6s ease-in-out infinite alternate; }
+  .priority-btn[data-priority="medium"].is-active{ color:var(--bg-void); background:var(--amber); border-color:var(--amber); animation:glow-amber 1.6s ease-in-out infinite alternate; }
+  .priority-btn[data-priority="high"].is-active{ color:var(--bg-void); background:var(--magenta); border-color:var(--magenta); animation:glow-magenta 1.6s ease-in-out infinite alternate; }
+  @keyframes glow-cyan{ from{ box-shadow:0 0 2px var(--cyan); } to{ box-shadow:0 0 12px var(--cyan); } }
+  @keyframes glow-amber{ from{ box-shadow:0 0 2px var(--amber); } to{ box-shadow:0 0 12px var(--amber); } }
+  @keyframes glow-magenta{ from{ box-shadow:0 0 2px var(--magenta); } to{ box-shadow:0 0 12px var(--magenta); } }
+
+  .deploy-btn{
+    position:relative;
+    overflow:hidden;
+    font-family:var(--font-display);
+    font-weight:600;
+    letter-spacing:0.1em;
+    font-size:13px;
+    background:var(--cyan);
+    color:var(--bg-void);
+    border:1px solid var(--cyan);
+    padding:9px 18px;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    transition:opacity 0.15s, transform 0.15s, box-shadow 0.15s;
+  }
+  .deploy-btn:hover{ opacity:0.92; transform:translateY(-2px); box-shadow:0 6px 16px rgba(45,226,230,0.3); }
+  .deploy-btn:active{ transform:translateY(0) scale(0.96); }
+  .plus-icon{ display:inline-block; transition:transform 0.25s ease; }
+  .deploy-btn:hover .plus-icon{ transform:rotate(90deg); }
+  .deploy-btn.is-shake{ animation:shake 0.4s ease; }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-4px); }
+    40%{ transform:translateX(4px); }
+    60%{ transform:translateX(-3px); }
+    80%{ transform:translateX(3px); }
+  }
+  .deploy-btn.is-success{ animation:success-flash 0.45s ease; }
+  @keyframes success-flash{
+    0%{ background:var(--green); border-color:var(--green); box-shadow:0 0 16px var(--green); }
+    100%{ background:var(--cyan); border-color:var(--cyan); box-shadow:none; }
+  }
+
+  /* ---------- filters ---------- */
+  .filter-tabs{
+    position:relative;
+    display:flex;
+    border:1px solid var(--line);
+    border-top:none;
+    background:var(--bg-void);
+  }
+  .filter-tab{
+    position:relative;
+    overflow:hidden;
+    flex:1;
+    background:transparent;
+    border:none;
+    border-right:1px solid var(--line);
+    color:var(--text-dim);
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.1em;
+    padding:10px 8px;
+    cursor:pointer;
+    transition:color 0.15s, background 0.15s;
+  }
+  .filter-tab:last-child{ border-right:none; }
+  .filter-tab.is-active{
+    color:var(--cyan);
+    background:var(--bg-panel);
+    box-shadow:inset 0 2px 0 var(--cyan);
+  }
+  .filter-tab:hover{ color:var(--text-primary); }
+  .tab-indicator{
+    position:absolute;
+    bottom:0; left:0; height:2px;
+    background:var(--cyan);
+    box-shadow:0 0 8px var(--cyan);
+    transition:left 0.25s ease, width 0.25s ease;
+    pointer-events:none;
+  }
+
+  /* ---------- task log ---------- */
+  .task-log{
+    list-style:none;
+    margin:0;
+    padding:0;
+    border:1px solid var(--line);
+    border-top:none;
+    background:var(--bg-void);
+  }
+
+  .task-row{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:12px 16px;
+    border-bottom:1px solid var(--line);
+    border-left:3px solid var(--row-color, var(--line-bright));
+    animation:row-boot 0.28s ease;
+    transition:background-color 0.18s, transform 0.18s, border-left-color 0.18s;
+  }
+  .task-row:last-child{ border-bottom:none; }
+  .task-row:hover{ background-color:rgba(45,226,230,0.045); transform:translateX(3px); }
+  @keyframes row-boot{
+    0%{ opacity:0; transform:translateX(-6px); }
+    100%{ opacity:1; transform:translateX(0); }
+  }
+  .task-row.is-new{ animation:row-boot 0.28s ease, row-sweep 0.65s ease; }
+  @keyframes row-sweep{
+    0%{ background-color:rgba(45,226,230,0.16); }
+    100%{ background-color:transparent; }
+  }
+  .task-row.is-removing{
+    animation:row-remove 0.28s ease forwards;
+    pointer-events:none;
+  }
+  @keyframes row-remove{
+    to{ opacity:0; transform:translateX(34px) scale(0.96); }
+  }
+
+  .task-checkbox{
+    position:relative;
+    overflow:hidden;
+    width:18px; height:18px;
+    border-radius:3px;
+    flex:0 0 auto;
+    border:1px solid var(--line-bright);
+    background:transparent;
+    cursor:pointer;
+    padding:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:border-color 0.15s, background 0.15s, transform 0.15s;
+  }
+  .task-checkbox:hover{ border-color:var(--cyan); transform:scale(1.08); }
+  .task-checkbox.is-checked{ border-color:var(--green); background:rgba(57,255,136,0.12); animation:checkbox-pop 0.3s ease; }
+  @keyframes checkbox-pop{
+    0%{ transform:scale(1); }
+    45%{ transform:scale(1.3); }
+    100%{ transform:scale(1); }
+  }
+  .check-icon{
+    fill:none;
+    stroke:var(--green);
+    stroke-width:2.4;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    stroke-dasharray:20;
+    stroke-dashoffset:20;
+    transition:stroke-dashoffset 0.28s ease 0.05s;
+  }
+  .task-checkbox.is-checked .check-icon{ stroke-dashoffset:0; }
+
+  .task-id{
+    flex:0 0 auto;
+    color:var(--text-dim);
+    font-size:12px;
+    width:52px;
+    transition:color 0.15s;
+  }
+  .task-row:hover .task-id{ color:var(--text-primary); }
+
+  .task-text{
+    flex:1;
+    font-size:14px;
+    color:var(--text-primary);
+    word-break:break-word;
+    transition:color 0.2s;
+  }
+  .task-text.is-complete{
+    color:var(--text-dim);
+    text-decoration:line-through;
+  }
+
+  .task-priority-tag{
+    flex:0 0 auto;
+    font-size:10px;
+    letter-spacing:0.08em;
+    color:var(--row-color, var(--text-dim));
+    border:1px solid var(--row-color, var(--line-bright));
+    padding:3px 7px;
+    animation:tag-pulse 2.4s ease-in-out infinite;
+  }
+  .task-priority-tag[data-priority="high"]{ animation-duration:1.2s; }
+  .task-priority-tag[data-priority="medium"]{ animation-duration:2s; }
+  .task-priority-tag[data-priority="low"]{ animation-duration:3.2s; }
+  @keyframes tag-pulse{
+    0%,100%{ opacity:1; }
+    50%{ opacity:0.55; }
+  }
+
+  .task-timestamp{
+    flex:0 0 auto;
+    color:var(--text-dim);
+    font-size:11px;
+    display:none;
+  }
+  @media (min-width:520px){
+    .task-timestamp{ display:inline; }
+  }
+
+  .task-delete-btn{
+    position:relative;
+    overflow:hidden;
+    border-radius:3px;
+    flex:0 0 auto;
+    background:transparent;
+    border:none;
+    color:var(--text-dim);
+    font-size:16px;
+    line-height:1;
+    cursor:pointer;
+    padding:4px 6px;
+    transition:color 0.15s, transform 0.2s;
+  }
+  .task-delete-btn:hover{ color:var(--magenta); transform:rotate(90deg) scale(1.15); }
+
+  .empty-state{
+    padding:32px 20px;
+    text-align:center;
+    color:var(--text-dim);
+    font-size:12px;
+    letter-spacing:0.1em;
+    border:1px solid var(--line);
+    border-top:none;
+    background:var(--bg-void);
+  }
+  .empty-state::after{
+    content:'_';
+    color:var(--cyan);
+    margin-left:4px;
+    animation:cursor-blink 1s steps(1) infinite;
+  }
+
+  /* ---------- progress ---------- */
+  .progress-section{
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-top:none;
+    padding:16px 22px 20px;
+  }
+  .progress-label{
+    display:flex;
+    justify-content:space-between;
+    font-size:11px;
+    letter-spacing:0.1em;
+    color:var(--text-dim);
+    margin-bottom:8px;
+  }
+  #progressPercent{ color:var(--cyan); transition:text-shadow 0.3s; }
+  .progress-bar-track{
+    height:8px;
+    background:var(--bg-raised);
+    border:1px solid var(--line-bright);
+    overflow:hidden;
+  }
+  .progress-bar-fill{
+    position:relative;
+    overflow:hidden;
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg, var(--cyan), var(--green));
+    transition:width 0.4s ease, box-shadow 0.3s ease;
+  }
+  .progress-bar-fill::after{
+    content:'';
+    position:absolute; inset:0;
+    width:40%;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    animation:shimmer-move 1.8s linear infinite;
+  }
+  .progress-bar-fill.is-complete{ box-shadow:0 0 14px var(--green); }
+
+  /* ---------- toast log feed ---------- */
+  .toast-stack{
+    position:fixed;
+    left:16px; bottom:16px;
+    display:flex;
+    flex-direction:column-reverse;
+    gap:6px;
+    z-index:70;
+    pointer-events:none;
+    max-width:300px;
+  }
+  .toast{
+    background:var(--bg-panel);
+    border:1px solid var(--line-bright);
+    border-left:3px solid var(--cyan);
+    color:var(--text-dim);
+    font-size:11px;
+    letter-spacing:0.03em;
+    padding:8px 12px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.45);
+    animation:toast-in 0.25s ease, toast-out 0.3s ease 2.35s forwards;
+  }
+  .toast.type-done{ border-left-color:var(--green); }
+  .toast.type-delete{ border-left-color:var(--magenta); }
+  @keyframes toast-in{
+    from{ opacity:0; transform:translateX(-14px); }
+    to{ opacity:1; transform:translateX(0); }
+  }
+  @keyframes toast-out{
+    to{ opacity:0; transform:translateX(-14px); }
+  }
+
+  /* ---------- ripple ---------- */
+  .ripple{
+    position:absolute;
+    border-radius:50%;
+    background:rgba(255,255,255,0.45);
+    transform:scale(0);
+    pointer-events:none;
+    animation:ripple-expand 0.55s ease-out forwards;
+  }
+  @keyframes ripple-expand{
+    to{ transform:scale(2.6); opacity:0; }
+  }
+
+  /* ---------- particles ---------- */
+  .particle{
+    position:fixed;
+    width:4px; height:4px;
+    background:var(--green);
+    border-radius:50%;
+    pointer-events:none;
+    z-index:60;
+    animation:particle-fly 0.5s ease-out forwards;
+  }
+  @keyframes particle-fly{
+    to{ transform:translate(var(--dx), var(--dy)) scale(0); opacity:0; }
+  }
+
+  @keyframes shimmer-move{
+    0%{ transform:translateX(-150%); }
+    100%{ transform:translateX(350%); }
+  }
+
+  /* ---------- focus accessibility ---------- */
+  button:focus-visible,
+  input:focus-visible{
+    outline:2px solid var(--cyan);
+    outline-offset:2px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+    .header-bar,.console-panel,.filter-tabs,.task-log,.progress-section{ opacity:1; transform:none; }
+  }
+
+  @media (max-width:480px){
+    .header-bar{ padding:16px; }
+    .console-panel{ padding:14px 16px; }
+    .console-controls-row{ flex-direction:column; align-items:stretch; }
+    .deploy-btn{ width:100%; justify-content:center; }
+    .task-id{ width:38px; font-size:11px; }
+    .toast-stack{ left:8px; right:8px; max-width:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scanline-overlay" aria-hidden="true"></div>
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<main class="app-shell">
+
+  <header class="header-bar">
+    <button type="button" class="header-status" id="statusBtn" aria-label="Run system scan">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">SYSTEM ONLINE</span>
+    </button>
+    <div class="header-clock" id="headerClock" aria-live="off">00:00:00</div>
+    <h1 class="header-title glitch" id="headerTitle" data-text="CYBERTASK://PLANNER">CYBER<span class="accent">TASK</span>://PLANNER</h1>
+    <div class="stats-row" id="statsRow">
+      <button type="button" class="stat-chip" data-filter="active">ACTIVE<b id="statActive">0</b></button>
+      <button type="button" class="stat-chip" data-filter="complete">DONE<b id="statDone">0</b></button>
+      <button type="button" class="stat-chip is-active" data-filter="all">TOTAL<b id="statTotal">0</b></button>
+    </div>
+  </header>
+
+  <section class="console-panel">
+    <div class="console-input-row" id="inputRow">
+      <span class="console-prompt" aria-hidden="true">&gt;</span>
+      <label for="taskInput" style="position:absolute;left:-9999px;">New task description</label>
+      <input type="text" id="taskInput" class="task-input" placeholder="enter new protocol..." maxlength="140" autocomplete="off">
+      <span class="input-cursor" id="inputCursor" aria-hidden="true">_</span>
+    </div>
+    <div class="console-controls-row">
+      <div class="priority-toggle-group" role="group" aria-label="Priority level">
+        <button type="button" class="priority-btn" data-priority="low">LOW</button>
+        <button type="button" class="priority-btn is-active" data-priority="medium">MED</button>
+        <button type="button" class="priority-btn" data-priority="high">HIGH</button>
+      </div>
+      <button type="button" id="deployBtn" class="deploy-btn">DEPLOY <span class="plus-icon">+</span></button>
+    </div>
+  </section>
+
+  <nav class="filter-tabs" role="tablist" aria-label="Filter tasks">
+    <button class="filter-tab is-active" data-filter="all" role="tab" aria-selected="true">ALL</button>
+    <button class="filter-tab" data-filter="active" role="tab" aria-selected="false">ACTIVE</button>
+    <button class="filter-tab" data-filter="complete" role="tab" aria-selected="false">COMPLETE</button>
+    <span class="tab-indicator" id="tabIndicator"></span>
+  </nav>
+
+  <ul class="task-log" id="taskLog"></ul>
+  <p class="empty-state" id="emptyState" hidden>NO PROTOCOLS DETECTED // ADD ONE ABOVE</p>
+
+  <section class="progress-section">
+    <div class="progress-label">
+      <span>MISSION PROGRESS</span>
+      <span id="progressPercent">0%</span>
+    </div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progressFill"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var PRIORITY_COLOR = {
+    low: 'var(--cyan)',
+    medium: 'var(--amber)',
+    high: 'var(--magenta)'
+  };
+
+  var state = {
+    tasks: [],
+    nextId: 1,
+    activePriority: 'medium',
+    filter: 'all'
+  };
+
+  var input, deployBtn, inputRow, inputCursor;
+
+  function escapeHtml(str){
+    return str.replace(/[&<>"']/g, function(ch){
+      return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[ch];
+    });
+  }
+
+  function formatId(n){ return '0x' + String(n).padStart(2,'0'); }
+
+  function formatTime(date){
+    return String(date.getHours()).padStart(2,'0') + ':' + String(date.getMinutes()).padStart(2,'0');
+  }
+
+  /* ---------- micro-interaction helpers ---------- */
+
+  function createRipple(e, btn){
+    if(reduceMotion) return;
+    var rect = btn.getBoundingClientRect();
+    var size = Math.max(rect.width, rect.height) * 1.4;
+    var span = document.createElement('span');
+    span.className = 'ripple';
+    span.style.width = span.style.height = size + 'px';
+    var cx = (typeof e.clientX === 'number' ? e.clientX : rect.left + rect.width/2) - rect.left - size/2;
+    var cy = (typeof e.clientY === 'number' ? e.clientY : rect.top + rect.height/2) - rect.top - size/2;
+    span.style.left = cx + 'px';
+    span.style.top = cy + 'px';
+    btn.appendChild(span);
+    setTimeout(function(){ span.remove(); }, 600);
+  }
+
+  function spawnParticles(x, y){
+    if(reduceMotion) return;
+    for(var i = 0; i < 6; i++){
+      var angle = (Math.PI * 2 / 6) * i + Math.random() * 0.4;
+      var dist = 16 + Math.random() * 14;
+      var dx = Math.cos(angle) * dist;
+      var dy = Math.sin(angle) * dist;
+      var p = document.createElement('div');
+      p.className = 'particle';
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      p.style.setProperty('--dx', dx + 'px');
+      p.style.setProperty('--dy', dy + 'px');
+      document.body.appendChild(p);
+      (function(el){ setTimeout(function(){ el.remove(); }, 520); })(p);
+    }
+  }
+
+  function logEvent(message, type){
+    var stack = document.getElementById('toastStack');
+    var el = document.createElement('div');
+    el.className = 'toast' + (type ? ' type-' + type : '');
+    el.textContent = message;
+    stack.appendChild(el);
+    setTimeout(function(){ el.remove(); }, 2800);
+  }
+
+  function animateNumber(el, from, to, duration, suffix){
+    suffix = suffix || '';
+    if(reduceMotion){ el.textContent = to + suffix; return; }
+    var startTime = null;
+    function step(ts){
+      if(startTime === null) startTime = ts;
+      var progress = Math.min((ts - startTime) / duration, 1);
+      var value = Math.round(from + (to - from) * progress);
+      el.textContent = value + suffix;
+      if(progress < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function setStatValue(el, newVal){
+    var oldVal = parseInt(el.textContent, 10);
+    if(isNaN(oldVal)) oldVal = 0;
+    if(oldVal === newVal) return;
+    animateNumber(el, oldVal, newVal, 300);
+    el.classList.remove('is-flash');
+    void el.offsetWidth;
+    el.classList.add('is-flash');
+  }
+
+  /* ---------- core actions ---------- */
+
+  function seed(){
+    var samples = [
+      { text:'Patch firewall vulnerability', priority:'high', completed:false },
+      { text:'Sync backup drives', priority:'medium', completed:false },
+      { text:'Review access logs', priority:'low', completed:true }
+    ];
+    samples.forEach(function(s){
+      state.tasks.push({ id: state.nextId++, text: s.text, priority: s.priority, completed: s.completed, createdAt: new Date() });
+    });
+    render();
+  }
+
+  function addTask(text, priority){
+    var trimmed = (text || '').trim();
+    if(!trimmed){ invalidShake(); return; }
+    var task = { id: state.nextId++, text: trimmed, priority: priority || 'medium', completed:false, createdAt: new Date() };
+    state.tasks.push(task);
+    render();
+    highlightNewRow(task.id);
+    logEvent('> TASK #' + formatId(task.id) + ' DEPLOYED', 'deploy');
+    successFlash(deployBtn);
+  }
+
+  function toggleTask(id, btnEl){
+    var t = state.tasks.find(function(x){ return x.id === id; });
+    if(!t) return;
+    t.completed = !t.completed;
+    if(t.completed && btnEl){
+      var rect = btnEl.getBoundingClientRect();
+      spawnParticles(rect.left + rect.width/2, rect.top + rect.height/2);
+    }
+    render();
+    logEvent('> TASK #' + formatId(id) + (t.completed ? ' COMPLETE' : ' REOPENED'), t.completed ? 'done' : undefined);
+  }
+
+  function requestDelete(id, rowEl){
+    if(reduceMotion){
+      state.tasks = state.tasks.filter(function(t){ return t.id !== id; });
+      logEvent('> TASK #' + formatId(id) + ' PURGED', 'delete');
+      render();
+      return;
+    }
+    rowEl.classList.add('is-removing');
+    setTimeout(function(){
+      state.tasks = state.tasks.filter(function(t){ return t.id !== id; });
+      logEvent('> TASK #' + formatId(id) + ' PURGED', 'delete');
+      render();
+    }, 280);
+  }
+
+  function highlightNewRow(id){
+    if(reduceMotion) return;
+    var row = document.querySelector('.task-row[data-id="' + id + '"]');
+    if(!row) return;
+    row.classList.add('is-new');
+    setTimeout(function(){ row.classList.remove('is-new'); }, 650);
+  }
+
+  function invalidShake(){
+    deployBtn.classList.remove('is-shake'); void deployBtn.offsetWidth; deployBtn.classList.add('is-shake');
+    inputRow.classList.remove('is-invalid'); void inputRow.offsetWidth; inputRow.classList.add('is-invalid');
+    setTimeout(function(){ deployBtn.classList.remove('is-shake'); inputRow.classList.remove('is-invalid'); }, 450);
+    input.focus();
+  }
+
+  function successFlash(el){
+    el.classList.remove('is-success'); void el.offsetWidth; el.classList.add('is-success');
+    setTimeout(function(){ el.classList.remove('is-success'); }, 450);
+  }
+
+  function getFilteredTasks(){
+    if(state.filter === 'active') return state.tasks.filter(function(t){ return !t.completed; });
+    if(state.filter === 'complete') return state.tasks.filter(function(t){ return t.completed; });
+    return state.tasks;
+  }
+
+  function render(){
+    var log = document.getElementById('taskLog');
+    var empty = document.getElementById('emptyState');
+    var filtered = getFilteredTasks();
+
+    if(filtered.length === 0){
+      log.innerHTML = '';
+      empty.hidden = false;
+    } else {
+      empty.hidden = true;
+      log.innerHTML = filtered.map(function(t){
+        var color = PRIORITY_COLOR[t.priority] || 'var(--line-bright)';
+        return '' +
+          '<li class="task-row" data-id="' + t.id + '" style="--row-color:' + color + '">' +
+            '<button type="button" class="task-checkbox' + (t.completed ? ' is-checked' : '') + '" data-action="toggle" aria-pressed="' + t.completed + '" aria-label="Toggle complete">' +
+              '<svg class="check-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><polyline points="3,8 7,12 13,4"></polyline></svg>' +
+            '</button>' +
+            '<span class="task-id">#' + formatId(t.id) + '</span>' +
+            '<span class="task-text' + (t.completed ? ' is-complete' : '') + '">' + escapeHtml(t.text) + '</span>' +
+            '<span class="task-priority-tag" data-priority="' + t.priority + '">' + t.priority.toUpperCase() + '</span>' +
+            '<span class="task-timestamp">' + formatTime(t.createdAt) + '</span>' +
+            '<button type="button" class="task-delete-btn" data-action="delete" aria-label="Delete task">&times;</button>' +
+          '</li>';
+      }).join('');
+    }
+
+    updateStats();
+  }
+
+  function updateStats(){
+    var total = state.tasks.length;
+    var done = state.tasks.filter(function(t){ return t.completed; }).length;
+    var active = total - done;
+
+    setStatValue(document.getElementById('statActive'), active);
+    setStatValue(document.getElementById('statDone'), done);
+    setStatValue(document.getElementById('statTotal'), total);
+
+    var pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    var pctEl = document.getElementById('progressPercent');
+    var oldPct = parseInt(pctEl.textContent, 10); if(isNaN(oldPct)) oldPct = 0;
+    animateNumber(pctEl, oldPct, pct, 350, '%');
+
+    var fill = document.getElementById('progressFill');
+    fill.style.width = pct + '%';
+    fill.classList.toggle('is-complete', pct === 100 && total > 0);
+  }
+
+  /* ---------- filters + tab indicator ---------- */
+
+  function updateTabIndicator(){
+    var activeTab = document.querySelector('.filter-tab.is-active');
+    var indicator = document.getElementById('tabIndicator');
+    if(!activeTab || !indicator) return;
+    indicator.style.left = activeTab.offsetLeft + 'px';
+    indicator.style.width = activeTab.offsetWidth + 'px';
+  }
+
+  function setFilter(name){
+    state.filter = name;
+    document.querySelectorAll('.filter-tab').forEach(function(t){
+      var isActive = t.dataset.filter === name;
+      t.classList.toggle('is-active', isActive);
+      t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+    document.querySelectorAll('.stat-chip').forEach(function(c){
+      c.classList.toggle('is-active', c.dataset.filter === name);
+    });
+    updateTabIndicator();
+    render();
+  }
+
+  /* ---------- clock ---------- */
+
+  function startClock(){
+    var el = document.getElementById('headerClock');
+    function tick(){
+      var d = new Date();
+      el.textContent = String(d.getHours()).padStart(2,'0') + ':' +
+                        String(d.getMinutes()).padStart(2,'0') + ':' +
+                        String(d.getSeconds()).padStart(2,'0');
+      if(!reduceMotion){
+        el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+      }
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  /* ---------- title glitch ---------- */
+
+  function triggerGlitch(){
+    if(reduceMotion) return;
+    var title = document.getElementById('headerTitle');
+    title.classList.remove('glitch');
+    void title.offsetWidth;
+    title.classList.add('glitch');
+  }
+
+  /* ---------- terminal idle cursor ---------- */
+
+  function updateInputCursor(){
+    var isFocused = document.activeElement === input;
+    inputCursor.style.visibility = (!isFocused && input.value.trim() === '') ? 'visible' : 'hidden';
+  }
+
+  /* ---------- init ---------- */
+
+  function init(){
+    input = document.getElementById('taskInput');
+    deployBtn = document.getElementById('deployBtn');
+    inputRow = document.getElementById('inputRow');
+    inputCursor = document.getElementById('inputCursor');
+
+    seed();
+    startClock();
+    updateTabIndicator();
+    updateInputCursor();
+
+    deployBtn.addEventListener('click', function(e){
+      createRipple(e, deployBtn);
+      addTask(input.value, state.activePriority);
+      input.value = '';
+      updateInputCursor();
+    });
+
+    input.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){
+        addTask(input.value, state.activePriority);
+        input.value = '';
+        updateInputCursor();
+      }
+    });
+    input.addEventListener('input', updateInputCursor);
+    input.addEventListener('focus', updateInputCursor);
+    input.addEventListener('blur', updateInputCursor);
+
+    document.querySelectorAll('.priority-btn').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        createRipple(e, btn);
+        document.querySelectorAll('.priority-btn').forEach(function(b){ b.classList.remove('is-active'); });
+        btn.classList.add('is-active');
+        state.activePriority = btn.dataset.priority;
+      });
+    });
+
+    document.querySelectorAll('.filter-tab').forEach(function(tab){
+      tab.addEventListener('click', function(e){
+        createRipple(e, tab);
+        setFilter(tab.dataset.filter);
+      });
+    });
+
+    document.querySelectorAll('.stat-chip').forEach(function(chip){
+      chip.addEventListener('click', function(e){
+        createRipple(e, chip);
+        setFilter(chip.dataset.filter);
+      });
+    });
+
+    document.getElementById('taskLog').addEventListener('click', function(e){
+      var btn = e.target.closest('button[data-action]');
+      if(!btn) return;
+      createRipple(e, btn);
+      var row = btn.closest('.task-row');
+      var id = Number(row.dataset.id);
+      if(btn.dataset.action === 'toggle') toggleTask(id, btn);
+      if(btn.dataset.action === 'delete') requestDelete(id, row);
+    });
+
+    var statusBtn = document.getElementById('statusBtn');
+    var statusDot = document.getElementById('statusDot');
+    var statusText = document.getElementById('statusText');
+    statusBtn.addEventListener('click', function(){
+      if(reduceMotion) return;
+      statusDot.classList.add('is-scanning');
+      statusText.textContent = 'SCANNING...';
+      setTimeout(function(){
+        statusDot.classList.remove('is-scanning');
+        statusText.textContent = 'SYSTEM ONLINE';
+      }, 1100);
+    });
+
+    document.getElementById('headerTitle').addEventListener('click', triggerGlitch);
+    document.getElementById('headerTitle').addEventListener('mouseenter', triggerGlitch);
+
+    window.addEventListener('resize', updateTabIndicator);
+
+    setTimeout(triggerGlitch, 300);
+    if(!reduceMotion) setInterval(triggerGlitch, 9000);
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+
+</body>
+</html>
